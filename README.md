@@ -6,6 +6,8 @@
   <a href="https://github.com/faisaljs/Moviebox-API"><img alt="GitHub Repo" src="https://img.shields.io/badge/github-faisaljs%2FMoviebox--API-ff3d71?style=flat-square&logo=github"></a>
   <a href="https://github.com/faisaljs"><img alt="Author" src="https://img.shields.io/badge/author-faisaljs-3366ff?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-00c853?style=flat-square"></a>
+  <a href="https://github.com/faisaljs/Moviebox-API">
+  <img src="https://visitor-badge.laobi.icu/badge?page_id=faisaljs.Moviebox-API" alt="Visitors"></a>
   <a href="https://github.com/faisaljs/Moviebox-API/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/faisaljs/Moviebox-API?style=flat-square&color=ffcc00"></a>
 </p>
 
