@@ -1,9 +1,7 @@
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse, Response
-import state
 import upstream
-from config import PLAYER_HEADERS
 from helpers import srt_to_vtt, pick_mp4_stream
 
 router = APIRouter()
@@ -76,15 +74,22 @@ async def proxy_stream(
     if not stream_url:
         raise HTTPException(502, detail="Selected source has no URL")
 
-    req_headers = {**PLAYER_HEADERS, "Referer": stream["referer"]}
-    if (range_header := request.headers.get("range")):
+    req_headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+        "Referer": "https://moviebox.ph/",
+        "Accept": "*/*",
+        "Accept-Encoding": "identity",
+    }
+    range_header = request.headers.get("range")
+    if range_header:
         req_headers["Range"] = range_header
 
-    client = state.require_client()
+    client = httpx.AsyncClient(http2=True, follow_redirects=True, timeout=60.0)
     upstream_req = client.build_request("GET", stream_url, headers=req_headers)
     upstream_resp = await client.send(upstream_req, stream=True)
     if upstream_resp.status_code >= 400:
         await upstream_resp.aclose()
+        await client.aclose()
         raise HTTPException(502, detail=f"Upstream stream error: {upstream_resp.status_code}")
 
     async def body_iter():
@@ -93,6 +98,7 @@ async def proxy_stream(
                 yield chunk
         finally:
             await upstream_resp.aclose()
+            await client.aclose()
 
     fwd = {
         h: upstream_resp.headers[h]
