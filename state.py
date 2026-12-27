@@ -1,15 +1,13 @@
 import asyncio
-import sqlite3
 import httpx
 from fastapi import HTTPException
 
 client: httpx.AsyncClient | None = None
-write_conn: sqlite3.Connection | None = None
-bearer_tokens: dict = {}  # host -> (token, acquired_at)
+bearer_tokens: dict[str, tuple[str, float]] = {}
 bearer_lock = asyncio.Lock()
 domain_cache: dict = {"value": None, "expires": 0.0}
-walk_state: dict = {"running": False, "enriching": False}
-background_task: asyncio.Task | None = None
+home_cache: dict = {}
+stream_cache: dict = {}
 probe_task: asyncio.Task | None = None
 
 

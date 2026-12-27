@@ -1,5 +1,6 @@
 import time
 import asyncio
+import httpx
 from config import (
     KNOWN_HOSTS, DEFAULT_HEADERS, API_BASE,
     PROVIDER_PROBE_TIMEOUT, CIRCUIT_BREAKER_THRESHOLD, CIRCUIT_BREAKER_SECONDS,
@@ -61,13 +62,17 @@ def ordered_candidates(preferred: str | None, strict: bool) -> list[str]:
         return [preferred]
 
     ordered: list[str] = []
-    if preferred and preferred in provider_state:
+    eligible = {
+        h for h, st in provider_state.items()
+        if st["circuit_open_until"] <= now
+    }
+    if preferred and preferred in eligible:
         ordered.append(preferred)
 
     healthy = [
         (st["avg_latency_ms"] or 9999, h)
         for h, st in provider_state.items()
-        if h not in ordered and st["alive"] and st["circuit_open_until"] <= now
+        if h not in ordered and h in eligible and st["alive"]
     ]
     healthy.sort()
     ordered.extend(h for _, h in healthy)
@@ -75,23 +80,32 @@ def ordered_candidates(preferred: str | None, strict: bool) -> list[str]:
     rest = [
         (st["avg_latency_ms"] or 9999, h)
         for h, st in provider_state.items()
-        if h not in ordered
+        if h not in ordered and h in eligible
     ]
     rest.sort()
     ordered.extend(h for _, h in rest)
+
+    if not ordered and provider_state:
+        first = min(
+            provider_state.items(),
+            key=lambda item: (item[1]["circuit_open_until"], item[1]["avg_latency_ms"] or 9999),
+        )[0]
+        ordered.append(first)
 
     return ordered
 
 
 async def probe_provider(host: str) -> dict:
-    client = state.require_client()
     start = time.time()
     try:
-        resp = await client.get(
-            f"{API_BASE}/home?host={host}",
-            headers=DEFAULT_HEADERS,
-            timeout=PROVIDER_PROBE_TIMEOUT,
-        )
+        async with httpx.AsyncClient(timeout=PROVIDER_PROBE_TIMEOUT) as c:
+            resp = await c.get(
+                f"{API_BASE}/home?host={host}",
+                headers={
+                    "User-Agent": DEFAULT_HEADERS["User-Agent"],
+                    "Referer": DEFAULT_HEADERS["Referer"],
+                },
+            )
         elapsed_ms = (time.time() - start) * 1000
         if resp.status_code == 200:
             mark_success(host, elapsed_ms)
